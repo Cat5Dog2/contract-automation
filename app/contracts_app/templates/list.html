@@ -1,10 +1,71 @@
-<!doctype html>
-<html lang="ja">
-  <head>
-    <meta charset="utf-8">
-    <title>契約一覧</title>
-  </head>
-  <body>
-    <h1>契約一覧</h1>
-  </body>
-</html>
+{% extends "base.html" %}
+{% block title %}契約一覧{% endblock %}
+{% block content %}
+    <form class="search" method="get" action="{{ url_for('contracts.list_contracts') }}">
+      <div>
+        <label for="number">契約番号</label>
+        <input type="text" id="number" name="number" value="{{ conditions.number }}">
+      </div>
+      <div>
+        <label for="customer">お客様名</label>
+        <input type="text" id="customer" name="customer" value="{{ conditions.customer }}">
+      </div>
+      <div>
+        <label for="status">状態</label>
+        <select id="status" name="status">
+          <option value="">すべて</option>
+          {% for status in statuses %}
+          <option value="{{ status }}"{% if status == conditions.status %} selected{% endif %}>{{ status }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit">検索する</button>
+    </form>
+
+    <p>該当件数：<span id="total-count">{{ result.total }}件</span></p>
+
+    {% if result.contracts %}
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">契約番号</th>
+          <th scope="col">契約名</th>
+          <th scope="col">お客様名</th>
+          <th scope="col">サービス種類</th>
+          <th scope="col">開始日</th>
+          <th scope="col">終了日</th>
+          <th scope="col">契約金額</th>
+          <th scope="col">状態</th>
+          <th scope="col">詳細</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for contract in result.contracts %}
+        <tr>
+          <td>{{ contract.number }}</td>
+          <td class="long-text">{{ contract.name }}</td>
+          <td class="long-text">{{ contract.customer }}</td>
+          <td>{{ contract.service }}</td>
+          <td>{{ contract.start_date }}</td>
+          <td>{{ contract.end_date }}</td>
+          <td class="amount">{{ contract.amount | yen }}</td>
+          <td>{{ contract.status }}</td>
+          <td><a href="{{ url_for('contracts.show_contract', number=contract.number) }}">{{ contract.number }} の詳細</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <nav aria-label="ページ">
+      {% if result.page > 1 %}
+      <a href="{{ url_for('contracts.list_contracts', page=result.page - 1, **conditions) }}">前のページ</a>
+      {% endif %}
+      <span>{{ result.page }} / {{ result.last_page }}ページ</span>
+      {% if result.page < result.last_page %}
+      <a href="{{ url_for('contracts.list_contracts', page=result.page + 1, **conditions) }}">次のページ</a>
+      {% endif %}
+    </nav>
+    {% else %}
+    <p id="no-results">該当する契約はありません</p>
+    {% endif %}
+{% endblock %}

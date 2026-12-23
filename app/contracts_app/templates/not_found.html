@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}契約が見つかりません{% endblock %}
+{% block content %}
+    <p role="alert">この契約は見つかりません。すでに削除されているかもしれません</p>
+    <p><a href="{{ url_for('contracts.list_contracts') }}">一覧に戻る</a></p>
+{% endblock %}

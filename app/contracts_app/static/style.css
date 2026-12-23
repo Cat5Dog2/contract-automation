@@ -1,0 +1,79 @@
+body {
+  margin: 2rem;
+  font-family: sans-serif;
+  line-height: 1.6;
+}
+
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: end;
+}
+
+.search label {
+  display: block;
+}
+
+.search input,
+.search select,
+.search button {
+  padding: 0.3rem 0.6rem;
+  font: inherit;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #999;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* 長くなりうる契約名とお客様名だけ、折り返す */
+.long-text {
+  min-width: 7rem;
+  white-space: normal;
+}
+
+th {
+  background: #eee;
+}
+
+.amount {
+  text-align: right;
+}
+
+nav {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.5rem;
+}
+
+dt {
+  font-weight: bold;
+}
+
+dd {
+  margin: 0;
+}
+
+/* 備考の改行を、そのまま表示する */
+.note {
+  white-space: pre-wrap;
+}
+
+[role="alert"] {
+  color: #b00020;
+}

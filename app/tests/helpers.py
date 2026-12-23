@@ -24,3 +24,27 @@ def read_contracts(app):
         connection.row_factory = sqlite3.Row
         rows = connection.execute("SELECT * FROM contracts ORDER BY number").fetchall()
     return [dict(row) for row in rows]
+
+
+def add_contract(app, **values):
+    """契約を1件、データベースに直接追加する。指定しない項目には既定の値を使う。"""
+    contract = {
+        "number": "C-2099-001",
+        "name": "テスト用の契約",
+        "customer": "テスト用のお客様",
+        "service": "保守",
+        "start_date": "2027-01-31",
+        "end_date": "2027-12-31",
+        "amount": 1200000,
+        "owner": "テスト担当",
+        "status": "下書き",
+        "note": "",
+        **values,
+    }
+    with open_db(app) as connection:
+        connection.execute(
+            "INSERT INTO contracts VALUES (:number, :name, :customer, :service, :start_date,"
+            " :end_date, :amount, :owner, :status, :note)",
+            contract,
+        )
+    return contract

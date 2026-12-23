@@ -1,9 +1,13 @@
 """データアクセス。"""
 
+import math
 import sqlite3
 from contextlib import closing, contextmanager
+from typing import NamedTuple
 
 from .seed import CONTRACTS
+
+PAGE_SIZE = 10
 
 # 入力の検証漏れに備え、データベース側でも制約を設ける（設計 3）。
 # STRICT は、金額に小数や文字列が入るのを防ぐために付ける。
@@ -30,12 +34,34 @@ VALUES
     (:number, :name, :customer, :service, :start_date, :end_date, :amount, :owner, :status, :note)
 """
 
+# 部分一致に LIKE を使うと、入力した % や _ が「任意の文字」として扱われるため、instr を使う
+_SEARCH_CONDITION = """
+    (:number = '' OR instr(number, :number) > 0)
+    AND (:customer = '' OR instr(customer, :customer) > 0)
+    AND (:status = '' OR status = :status)
+"""
+
+
+class SearchResult(NamedTuple):
+    """検索結果の1ページ分。"""
+
+    contracts: list
+    total: int
+    page: int
+    last_page: int
+
+
+def _connect(path):
+    # isolation_level=None で自動の BEGIN を止める。更新時は _transaction で BEGIN IMMEDIATE を実行する
+    connection = sqlite3.connect(path, isolation_level=None)
+    connection.row_factory = sqlite3.Row
+    return connection
+
 
 @contextmanager
 def _transaction(path):
     """書き込みロックを取ってから処理する。途中で失敗した場合は、すべて取り消す。"""
-    # isolation_level=None で自動の BEGIN を止め、BEGIN IMMEDIATE を自分で実行する
-    with closing(sqlite3.connect(path, isolation_level=None)) as connection:
+    with closing(_connect(path)) as connection:
         with connection:
             connection.execute("BEGIN IMMEDIATE")
             yield connection
@@ -55,3 +81,29 @@ def reset_db(path):
     with _transaction(path) as connection:
         connection.execute("DELETE FROM contracts")
         connection.executemany(_INSERT, CONTRACTS)
+
+
+def search_contracts(path, *, number="", customer="", status="", page=1):
+    """すべての条件に一致する契約を、契約番号の昇順で1ページ分取得する。
+
+    空の条件は無視する。範囲外のページは、1ページ目または最終ページに読み替える。
+    """
+    conditions = {"number": number, "customer": customer, "status": status}
+    with closing(_connect(path)) as connection:
+        total = connection.execute(
+            f"SELECT COUNT(*) FROM contracts WHERE {_SEARCH_CONDITION}", conditions
+        ).fetchone()[0]
+        last_page = max(math.ceil(total / PAGE_SIZE), 1)
+        page = min(max(page, 1), last_page)
+        contracts = connection.execute(
+            f"SELECT * FROM contracts WHERE {_SEARCH_CONDITION}"
+            " ORDER BY number LIMIT :limit OFFSET :offset",
+            {**conditions, "limit": PAGE_SIZE, "offset": (page - 1) * PAGE_SIZE},
+        ).fetchall()
+    return SearchResult(contracts, total, page, last_page)
+
+
+def get_contract(path, number):
+    """契約を1件取得する。存在しない場合は None を返す。"""
+    with closing(_connect(path)) as connection:
+        return connection.execute("SELECT * FROM contracts WHERE number = ?", (number,)).fetchone()
