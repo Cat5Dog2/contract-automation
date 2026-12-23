@@ -2,7 +2,7 @@
 
 from flask import Flask
 
-from . import routes
+from . import commands, db, routes
 
 
 def create_app(test_config=None):
@@ -16,5 +16,9 @@ def create_app(test_config=None):
     if test_config is not None:
         app.config.from_mapping(test_config)
 
+    db.init_db(app.config["DATABASE"])
+
     app.register_blueprint(routes.bp)
+    app.cli.add_command(commands.reset_db_command)
+    app.cli.add_command(commands.write_answers_command)
     return app
