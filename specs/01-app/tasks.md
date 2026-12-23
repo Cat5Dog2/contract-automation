@@ -13,13 +13,13 @@
 
 ## T1 アプリの起動
 
-- [ ] `app/Dockerfile`、`app/requirements.txt`、`compose.yaml` を作成する
-- [ ] `create_app` を、テスト用の設定を受け取れる形で作成する（設計 2）
-- [ ] Flaskで、タイトル「契約一覧」のみの画面を表示する
-- [ ] `.gitignore` の内容を確認し、不足があれば追記する（ファイルは作成済み）
-- [ ] `app/pytest.ini` を作成する（設計 11）
-- [ ] 共通フィクスチャのうち、`app` と `client` を作成する（テスト設計 3-2）
-- [ ] テスト：I-01（一覧画面に「契約一覧」と表示される）
+- [x] `app/Dockerfile`、`app/requirements.txt`、`compose.yaml` を作成する
+- [x] `create_app` を、テスト用の設定を受け取れる形で作成する（設計 2）
+- [x] Flaskで、タイトル「契約一覧」のみの画面を表示する
+- [x] `.gitignore` の内容を確認し、不足があれば追記する（ファイルは作成済み）
+- [x] `app/pytest.ini` を作成する（設計 11）
+- [x] 共通フィクスチャのうち、`app` と `client` を作成する（テスト設計 3-2）
+- [x] テスト：I-01（一覧画面に「契約一覧」と表示される）
 
 **完了条件**：`docker compose up --build` で起動し、`http://localhost:8000` に「契約一覧」と表示される。コードの変更が画面に反映される。`docker compose exec app pytest` が成功する。
 
