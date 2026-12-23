@@ -1,7 +1,5 @@
 """一覧画面のテスト。"""
 
-import re
-
 import pytest
 
 from helpers import add_contract, parse_html, read_contracts
@@ -140,6 +138,10 @@ def test_next_page_keeps_search_conditions(client):
         # % と _ は、任意の文字ではなく、文字そのものとして検索する
         {"number": "%"},
         {"customer": "_"},
+        # 大文字と小文字を区別し、前後の空白も除去しない
+        {"number": "c-2027"},
+        {"customer": " 商事"},
+        {"customer": "商事 "},
     ],
 )
 def test_search_without_matches_shows_message(client, query):
@@ -159,6 +161,22 @@ def test_invalid_page_shows_nearest_page(client, page_value, displayed_page):
     page = open_list(client, page=page_value)
 
     assert shown_numbers(page) == shown_numbers(open_list(client, page=displayed_page))
+
+
+# I-16
+@pytest.mark.parametrize(
+    ("query", "total"),
+    [({}, "30件"), ({"number": "C-2027"}, "20件")],
+)
+def test_unknown_status_is_ignored(client, query, total):
+    page = open_list(client, status="unknown", **query)
+
+    assert shown_total(page) == total
+    assert shown_numbers(page) == shown_numbers(open_list(client, **query))
+    # 検索欄は、状態が「すべて」（先頭の選択肢）で、ほかの条件は残っている
+    assert page.select_one("#status option[selected]") is None
+    assert page.select_one("#status option").get_text() == "すべて"
+    assert page.find(id="number")["value"] == query.get("number", "")
 
 
 # I-19
@@ -184,7 +202,13 @@ def test_list_page_structure(app, client):
     # 初期化ボタンがないこと
     assert [button.get_text(strip=True) for button in page.find_all("button")] == ["検索する"]
 
-    # 契約金額の合計がないこと。表の本体は契約の行だけで、その外側に金額らしい4桁以上の数値がない
-    assert shown_numbers(page) == [contract["number"] for contract in read_contracts(app)[:10]]
+    # 契約金額の合計がないこと。表の本体は契約ごとの金額だけで、その外側に全体や表示中の契約の合計がない
+    contracts = read_contracts(app)
+    displayed = contracts[:10]
+    assert [(row["契約番号"], row["契約金額"]) for row in shown_rows(page)] == [
+        (contract["number"], f"{contract['amount']:,}円") for contract in displayed
+    ]
     page.select_one("tbody").extract()
-    assert page.find_all(string=re.compile(r"[0-9,]{4,}")) == []
+    text_outside_rows = page.get_text().replace(",", "")
+    for targets in (contracts, displayed):
+        assert str(sum(contract["amount"] for contract in targets)) not in text_outside_rows

@@ -36,6 +36,9 @@ def list_contracts():
     conditions = {
         field: value for field in _SEARCH_FIELDS if (value := request.args.get(field))
     }
+    # 定義されていない状態は、指定がないものとして扱う
+    if conditions.get("status") not in STATUSES:
+        conditions.pop("status", None)
     # _parse_page が ValueError を出した場合は、default の1ページ目になる
     page = request.args.get("page", default=1, type=_parse_page)
     result = db.search_contracts(current_app.config["DATABASE"], **conditions, page=page)

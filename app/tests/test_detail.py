@@ -37,6 +37,7 @@ def test_detail_page_shows_all_fields(app, client):
         ("状態", "確認中"),
         ("備考", "1行目\n2行目"),
     ]
+    assert page.find("a", string="一覧に戻る")["href"] == "/contracts"
 
 
 # I-18
