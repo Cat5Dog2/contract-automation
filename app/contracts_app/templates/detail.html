@@ -7,5 +7,8 @@
 
     {% include "_contract.html" %}
 
+    {% if can_edit %}
+    <p><a href="{{ url_for('contracts.edit_contract', number=contract.number) }}">編集する</a></p>
+    {% endif %}
     <p><a href="{{ url_for('contracts.list_contracts') }}">一覧に戻る</a></p>
 {% endblock %}

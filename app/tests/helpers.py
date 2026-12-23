@@ -5,6 +5,8 @@ from contextlib import closing, contextmanager
 
 from bs4 import BeautifulSoup
 
+from contracts_app.routes import sign_confirmation
+
 
 def parse_html(response):
     return BeautifulSoup(response.get_data(as_text=True), "html.parser")
@@ -71,3 +73,78 @@ def add_contract(app, **values):
             contract,
         )
     return contract
+
+
+def find_confirmed(page):
+    return page.find("input", attrs={"name": "confirmed"})["value"]
+
+
+def press(client, page, text, **extra):
+    """確認画面のボタンを押す。extra は、画面にはない値を一緒に送信する場合に指定する。"""
+    button = page.find("button", string=text)
+    form = button.find_parent("form")
+    values = {field["name"]: field["value"] for field in form.find_all("input")}
+    return client.post(button.get("formaction", form["action"]), data={**values, **extra})
+
+
+def sign(app, operation, contract, original=None):
+    """画面操作では作れない署名付きデータを作る。"""
+    with app.app_context():
+        return sign_confirmation(operation, contract, original)
+
+
+def tamper(confirmed, other):
+    """confirmed の署名はそのままで、内容だけを other のものに差し替える。"""
+    return ".".join([other.rsplit(".", 2)[0], *confirmed.rsplit(".", 2)[1:]])
+
+
+def assert_restart_required(response):
+    assert response.status_code == 400
+    page = parse_html(response)
+    assert page.find(role="alert").get_text(strip=True) == "もう一度、最初からやり直してください"
+    # 内容を信頼できないため、入力内容を表示しない
+    assert page.find("form") is None
+
+
+def find_fields(page):
+    """入力画面の入力欄を {項目: 要素} で返す。"""
+    fields = page.find("form", method="post").find_all(["input", "select", "textarea"])
+    return {field["name"]: field for field in fields}
+
+
+def find_field(page, name):
+    return find_fields(page)[name]
+
+
+def shown_input(page):
+    """入力画面の各欄に入っている値を、ブラウザと同じ解釈で取り出す。"""
+    values = {}
+    for name, field in find_fields(page).items():
+        if field.name == "select":
+            # ブラウザは、選択の指定がない場合に先頭の選択肢を選ぶ
+            selected = field.select_one("option[selected]") or field.option
+            values[name] = selected["value"]
+        elif field.name == "textarea":
+            # ブラウザは、開始タグの直後の改行を1つだけ無視する
+            values[name] = field.get_text().removeprefix("\n")
+        else:
+            values[name] = field["value"]
+    return values
+
+
+def find_field_errors(page):
+    """aria-describedby で入力欄に関連付いたエラーを {項目: 理由} で返す。"""
+    errors = {}
+    for name, field in find_fields(page).items():
+        for element_id in field.get("aria-describedby", "").split():
+            element = page.find(id=element_id)
+            assert element is not None
+            if "error" in element.get("class", []):
+                errors[name] = element.get_text(strip=True)
+    return errors
+
+
+def shown_messages(client, url):
+    """画面を開き、表示された完了メッセージを返す。"""
+    page = parse_html(client.get(url))
+    return [element.get_text(strip=True) for element in page.find_all(role="status")]

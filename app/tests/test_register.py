@@ -6,10 +6,18 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from contracts_app import db
-from contracts_app.routes import sign_confirmation
-from helpers import add_contract, parse_html, read_contracts, shown_contract, valid_input
+from helpers import (
+    add_contract, assert_restart_required, find_confirmed, find_field, find_field_errors,
+    parse_html, press, read_contracts, shown_contract, shown_input, shown_messages, sign, tamper,
+    valid_input,
+)
 
 FIELDS = list(valid_input())
+
+
+def tampered(app, confirmed):
+    """署名はそのままで、内容だけを別の契約に差し替える。"""
+    return tamper(confirmed, sign(app, "create", valid_input(name="改ざんした契約")))
 
 
 def open_form(client):
@@ -32,72 +40,6 @@ def open_confirmation(client, values):
     page = parse_html(response)
     assert page.h1.get_text(strip=True) == "登録内容の確認"
     return page
-
-
-def find_confirmed(page):
-    return page.find("input", attrs={"name": "confirmed"})["value"]
-
-
-def press(client, page, text, **extra):
-    """確認画面のボタンを押す。extra は、画面にはない値を一緒に送信する場合に指定する。"""
-    button = page.find("button", string=text)
-    form = button.find_parent("form")
-    values = {field["name"]: field["value"] for field in form.find_all("input")}
-    return client.post(button.get("formaction", form["action"]), data={**values, **extra})
-
-
-def sign(app, operation, contract):
-    """画面操作では作れない署名付きデータを作る。"""
-    with app.app_context():
-        return sign_confirmation(operation, contract)
-
-
-def tamper(app, confirmed):
-    """署名はそのままで、内容だけを別の契約に差し替える。"""
-    other = sign(app, "create", valid_input(name="改ざんした契約"))
-    return ".".join([other.rsplit(".", 2)[0], *confirmed.rsplit(".", 2)[1:]])
-
-
-def assert_restart_required(response):
-    assert response.status_code == 400
-    page = parse_html(response)
-    assert page.find(role="alert").get_text(strip=True) == "もう一度、最初からやり直してください"
-    # 内容を信頼できないため、入力内容を表示しない
-    assert page.find("form") is None
-
-
-def find_field(page, name):
-    field = page.find(["input", "select", "textarea"], attrs={"name": name})
-    assert field is not None
-    return field
-
-
-def shown_input(page):
-    """入力画面の各欄に入っている値を、ブラウザと同じ解釈で取り出す。"""
-    values = {}
-    for name in FIELDS:
-        field = find_field(page, name)
-        if field.name == "select":
-            selected = field.select_one("option[selected]")
-            values[name] = selected["value"] if selected else ""
-        elif field.name == "textarea":
-            # ブラウザは、開始タグの直後の改行を1つだけ無視する
-            values[name] = field.get_text().removeprefix("\n")
-        else:
-            values[name] = field["value"]
-    return values
-
-
-def find_field_errors(page):
-    """aria-describedby で入力欄に関連付いたエラーを {項目: 理由} で返す。"""
-    errors = {}
-    for name in FIELDS:
-        for element_id in find_field(page, name).get("aria-describedby", "").split():
-            element = page.find(id=element_id)
-            assert element is not None
-            if "error" in element.get("class", []):
-                errors[name] = element.get_text(strip=True)
-    return errors
 
 
 # I-21
@@ -246,18 +188,12 @@ def test_back_button_requires_valid_signature(app, client):
     assert_restart_required(client.post("/contracts/new"))
     assert_restart_required(client.post("/contracts/new", data={"confirmed": ""}))
     assert_restart_required(
-        client.post("/contracts/new", data={"confirmed": tamper(app, confirmed)})
+        client.post("/contracts/new", data={"confirmed": tampered(app, confirmed)})
     )
 
 
 def shown_total(client):
     return parse_html(client.get("/contracts")).find(id="total-count").get_text(strip=True)
-
-
-def shown_messages(client, url):
-    """画面を開き、表示された完了メッセージを返す。"""
-    page = parse_html(client.get(url))
-    return [element.get_text(strip=True) for element in page.find_all(role="status")]
 
 
 def assert_duplicate_number(response):
@@ -471,7 +407,7 @@ def test_register_requires_valid_signature(app, client):
 
     assert_restart_required(client.post("/contracts", data=valid_input()))
     for invalid in (
-        tamper(app, confirmed),
+        tampered(app, confirmed),
         sign(app, "edit", contract),
         sign(app, "delete", contract),
     ):

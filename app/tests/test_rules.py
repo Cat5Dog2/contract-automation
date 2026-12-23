@@ -1,8 +1,10 @@
-"""業務ルール（バリデーション）の単体テスト。"""
+"""業務ルール（バリデーションと状態遷移）の単体テスト。"""
 
 import pytest
 
-from contracts_app.rules import validate
+from contracts_app.rules import (
+    CAN_DELETE, CAN_EDIT, STATUSES, check_status_change, selectable_statuses, validate,
+)
 from helpers import valid_input
 
 REQUIRED_FIELDS = {
@@ -137,3 +139,28 @@ def test_all_required_fields_are_reported_at_once():
         _, errors = validate(form)
         assert errors.keys() == REQUIRED_FIELDS
         assert all(errors.values())
+
+
+# U-13
+@pytest.mark.parametrize(
+    ("current", "allowed"),
+    [
+        ("下書き", {"下書き", "確認中"}),
+        ("確認中", {"下書き", "確認中", "確定"}),
+        ("確定", set()),
+    ],
+)
+def test_status_changes(current, allowed):
+    assert set(selectable_statuses(current)) == allowed
+    for new in (*STATUSES, "", "承認済み"):
+        reason = check_status_change(current, new)
+        if new in allowed:
+            assert reason is None
+        else:
+            assert reason
+
+
+# U-14
+def test_editable_and_deletable_statuses():
+    assert {status for status in STATUSES if status in CAN_EDIT} == {"下書き", "確認中"}
+    assert {status for status in STATUSES if status in CAN_DELETE} == {"下書き"}

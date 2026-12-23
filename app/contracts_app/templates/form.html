@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}契約の登録{% endblock %}
+{# 登録と編集で共用する。編集では、編集前の契約が original に入る #}
+{% block title %}{{ "契約の編集" if original else "契約の登録" }}{% endblock %}
 
 {# 入力例とエラーを、入力欄に関連付ける #}
 {% macro description(field, has_hint=false) %}
@@ -29,8 +30,16 @@
 
     {# 不正な値を通知なく切り捨てたり、ブラウザ標準のエラー表示で止めたりしないよう、
        maxlength は付けず、novalidate を付ける #}
-    <form method="post" action="{{ url_for('contracts.confirm_new_contract') }}" novalidate>
+    <form method="post" action="{{ url_for('contracts.confirm_edited_contract', number=original.number) if original else url_for('contracts.confirm_new_contract') }}" novalidate>
+      {% if original %}
+      {# 契約番号は変更できないため、入力欄にしない #}
+      <dl>
+        <dt>契約番号</dt>
+        <dd>{{ original.number }}</dd>
+      </dl>
+      {% else %}
       {{ text_field("number", "契約番号") }}
+      {% endif %}
       {{ text_field("name", "契約名") }}
       {{ text_field("customer", "お客様名") }}
       <div class="field">
@@ -47,6 +56,18 @@
       {{ text_field("end_date", "終了日", hint="例：2027-01-31") }}
       {{ text_field("amount", "契約金額（円）") }}
       {{ text_field("owner", "担当者") }}
+      {% if original %}
+      <div class="field">
+        <label for="status">状態</label>
+        {# 先頭は現在の状態。選んだ状態に変更できなくなった場合は、現在の状態が選ばれる #}
+        <select id="status" name="status"{{ description("status") }}>
+          {% for status in statuses %}
+          <option value="{{ status }}"{% if status == values.status %} selected{% endif %}>{{ status }}</option>
+          {% endfor %}
+        </select>
+        {{ error_message("status") }}
+      </div>
+      {% endif %}
       <div class="field">
         <label for="note">備考</label>
         {# 開始タグの直後の改行は、ブラウザが無視する。入力内容の先頭の改行が失われないよう、1つ入れておく #}
