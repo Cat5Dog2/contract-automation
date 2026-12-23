@@ -7,9 +7,6 @@
   </head>
   <body>
     <h1>{{ self.title() }}</h1>
-    {% for message in get_flashed_messages() %}
-    <p role="status">{{ message }}</p>
-    {% endfor %}
     {% block content %}{% endblock %}
   </body>
 </html>

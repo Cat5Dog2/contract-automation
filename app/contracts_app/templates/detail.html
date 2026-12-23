@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block title %}契約の詳細{% endblock %}
 {% block content %}
+    {# 失敗した画面や、ほかの契約の画面に表示しないよう、この契約の完了メッセージだけを取り出す #}
+    {% for message in get_flashed_messages(category_filter=[contract.number]) %}
+    <p role="status">{{ message }}</p>
+    {% endfor %}
+
     {% include "_contract.html" %}
 
     <p><a href="{{ url_for('contracts.list_contracts') }}">一覧に戻る</a></p>

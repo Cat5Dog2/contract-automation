@@ -259,6 +259,8 @@ def assert_duplicate_number(response):
     page = parse_html(response)
     assert page.find(role="alert") is not None
     assert find_field_errors(page) == {"number": "同じ契約番号があります"}
+    # 先に成功した登録の完了メッセージを、失敗した画面に表示しない
+    assert page.find(role="status") is None
 
 
 def registered(values):
@@ -399,6 +401,18 @@ def test_second_confirmation_with_same_number_is_rejected(app, client):
     assert_duplicate_number(response)
     assert shown_input(parse_html(response)) == second_values
     assert_only_added(app, before, registered(first_values))
+
+
+# I-33（完了メッセージは、登録した契約の詳細画面だけに表示する）
+def test_completion_message_is_not_shown_for_other_contract(app, client):
+    add_contract(app, number="C-2099-002")
+    response = press(client, open_confirmation(client, valid_input()), "登録する")
+    assert response.status_code == 303
+
+    # 詳細画面への移動より先に、別の契約を開く
+    other = parse_html(client.get("/contracts/C-2099-002"))
+
+    assert other.find(role="status") is None
 
 
 # I-34

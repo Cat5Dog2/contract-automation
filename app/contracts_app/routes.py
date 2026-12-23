@@ -135,7 +135,8 @@ def create_contract():
     if errors:
         return _render_invalid_form(confirmed, errors)
 
-    flash(f"契約 {contract['number']} を登録しました")
+    # どの契約の完了メッセージかを画面側で判別できるよう、契約番号を分類に使う
+    flash(f"契約 {contract['number']} を登録しました", category=contract["number"])
     # 再読み込みしても登録が再実行されないよう、GETの画面へ移動させる
     return redirect(url_for("contracts.show_contract", number=contract["number"]), 303)
 
