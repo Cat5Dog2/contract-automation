@@ -62,5 +62,6 @@ def test_post_only_urls_opened_directly_show_guidance(app, client):
             "一覧に戻り、契約の内容を確かめてから、もう一度やり直してください"
         ), url
         assert page.find("a", string="一覧に戻る")["href"] == "/contracts", url
-        assert "POST" in response.allow, url
+        # OPTIONS は、Flaskがすべてのルートに自動で追加する
+        assert set(response.allow) == {"POST", "OPTIONS"}, url
         assert read_contracts(app) == before, url
