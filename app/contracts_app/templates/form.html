@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}契約の登録{% endblock %}
+
+{# 入力例とエラーを、入力欄に関連付ける #}
+{% macro description(field, has_hint=false) %}
+{%- set ids = ([field ~ "-hint"] if has_hint else []) + ([field ~ "-error"] if field in errors else []) %}
+{%- if ids %} aria-describedby="{{ ids | join(' ') }}"{% endif %}
+{%- if field in errors %} aria-invalid="true"{% endif %}
+{%- endmacro %}
+
+{% macro error_message(field) %}
+{%- if field in errors %}<p class="error" id="{{ field }}-error">{{ errors[field] }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro text_field(field, label, hint="") %}
+      <div class="field">
+        <label for="{{ field }}">{{ label }}</label>
+        <input type="text" id="{{ field }}" name="{{ field }}" value="{{ values[field] }}"{{ description(field, hint) }}>
+        {% if hint %}<span class="hint" id="{{ field }}-hint">{{ hint }}</span>{% endif %}
+        {{ error_message(field) }}
+      </div>
+{% endmacro %}
+
+{% block content %}
+    {% if alert %}
+    <p role="alert">{{ alert }}</p>
+    {% endif %}
+    <p>備考以外は、すべて入力してください。</p>
+
+    {# 不正な値を通知なく切り捨てたり、ブラウザ標準のエラー表示で止めたりしないよう、
+       maxlength は付けず、novalidate を付ける #}
+    <form method="post" action="{{ url_for('contracts.confirm_new_contract') }}" novalidate>
+      {{ text_field("number", "契約番号") }}
+      {{ text_field("name", "契約名") }}
+      {{ text_field("customer", "お客様名") }}
+      <div class="field">
+        <label for="service">サービス種類</label>
+        <select id="service" name="service"{{ description("service") }}>
+          <option value="">選択してください</option>
+          {% for service in services %}
+          <option value="{{ service }}"{% if service == values.service %} selected{% endif %}>{{ service }}</option>
+          {% endfor %}
+        </select>
+        {{ error_message("service") }}
+      </div>
+      {{ text_field("start_date", "開始日", hint="例：2027-01-31") }}
+      {{ text_field("end_date", "終了日", hint="例：2027-01-31") }}
+      {{ text_field("amount", "契約金額（円）") }}
+      {{ text_field("owner", "担当者") }}
+      <div class="field">
+        <label for="note">備考</label>
+        {# 開始タグの直後の改行は、ブラウザが無視する。入力内容の先頭の改行が失われないよう、1つ入れておく #}
+        <textarea id="note" name="note" rows="5"{{ description("note") }}>
+{{ values.note }}</textarea>
+        {{ error_message("note") }}
+      </div>
+      <button type="submit">確認する</button>
+    </form>
+{% endblock %}

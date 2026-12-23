@@ -26,6 +26,22 @@ def read_contracts(app):
     return [dict(row) for row in rows]
 
 
+def valid_input(**values):
+    """登録の入力画面に入力する、正しい値を返す。指定した項目だけを差し替える。"""
+    return {
+        "number": "C-2099-001",
+        "name": "テスト用の契約",
+        "customer": "テスト用のお客様",
+        "service": "保守",
+        "start_date": "2027-01-31",
+        "end_date": "2027-12-31",
+        "amount": "1200000",
+        "owner": "テスト担当",
+        "note": "テスト用の備考",
+        **values,
+    }
+
+
 def add_contract(app, **values):
     """契約を1件、データベースに直接追加する。指定しない項目には既定の値を使う。"""
     contract = {
