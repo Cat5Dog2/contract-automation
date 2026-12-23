@@ -72,7 +72,7 @@ docker compose up --build
 
 | パス | 内容 |
 |---|---|
-| `specs/` | 仕様書（要件定義、設計、実装タスク） |
+| `specs/` | 仕様書（要件定義、設計、テスト設計、実装タスク） |
 | `app/` | ① 練習用アプリ |
 | `prompts/` | ② AIへの指示手順書 |
 | `automation/` | ③ Pythonの自動操作スクリプト |
