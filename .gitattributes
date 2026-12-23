@@ -1,0 +1,2 @@
+# write-answers は、どのOSでもLFで出力する。Windowsで実行しても、Gitに「変更あり」と表示されないようにする
+data/answers.md text eol=lf
