@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 from contracts_app import create_app
+from contracts_app.rules import validate
 from contracts_app.seed import CONTRACTS
 from helpers import open_db, read_contracts
 
@@ -120,3 +121,13 @@ def test_write_answers_aggregates_seed_data(app, runner):
     change_contracts(app)
     run_command(runner, "write-answers")
     assert answers_path.read_text(encoding="utf-8") == initial_answers
+
+
+# I-20
+def test_seed_data_passes_validation():
+    for seed in CONTRACTS:
+        contract, errors = validate({**seed, "amount": str(seed["amount"])})
+
+        assert errors == {}
+        # 状態は登録時に入力しないため、検証の対象に含まれない
+        assert {**contract, "status": seed["status"]} == seed

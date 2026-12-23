@@ -22,6 +22,38 @@ body {
   font: inherit;
 }
 
+.field {
+  margin-bottom: 1rem;
+}
+
+.field label {
+  display: block;
+  font-weight: bold;
+}
+
+.field input,
+.field select,
+.field textarea,
+form > button {
+  padding: 0.3rem 0.6rem;
+  font: inherit;
+}
+
+.field input,
+.field textarea {
+  box-sizing: border-box;
+  width: 30rem;
+  max-width: 100%;
+}
+
+.field .hint {
+  color: #555;
+}
+
+.field .error {
+  margin: 0;
+}
+
 table {
   border-collapse: collapse;
   font-size: 0.9rem;
@@ -74,6 +106,7 @@ dd {
   white-space: pre-wrap;
 }
 
+.error,
 [role="alert"] {
   color: #b00020;
 }

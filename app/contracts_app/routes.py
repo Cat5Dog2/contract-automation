@@ -5,7 +5,7 @@ import re
 from flask import Blueprint, current_app, redirect, render_template, request, url_for
 
 from . import db
-from .rules import STATUSES
+from .rules import DUPLICATE_NUMBER_MESSAGE, SERVICES, STATUSES, validate
 
 bp = Blueprint("contracts", __name__)
 
@@ -43,6 +43,34 @@ def list_contracts():
     page = request.args.get("page", default=1, type=_parse_page)
     result = db.search_contracts(current_app.config["DATABASE"], **conditions, page=page)
     return render_template("list.html", conditions=conditions, result=result, statuses=STATUSES)
+
+
+def _render_form(values, errors=None, alert=None):
+    """入力画面を表示する。values は、エラーになった値も含めてそのまま表示する。"""
+    return render_template(
+        "form.html", values=values, errors=errors or {}, alert=alert, services=SERVICES
+    )
+
+
+def _render_invalid_form(values, errors):
+    alert = "入力内容に誤りがあります。各項目の説明を確認して、修正してください"
+    return _render_form(values, errors, alert), 422
+
+
+@bp.get("/contracts/new")
+def new_contract():
+    return _render_form({})
+
+
+@bp.post("/contracts/new/confirm")
+def confirm_new_contract():
+    contract, errors = validate(request.form)
+    if db.get_contract(current_app.config["DATABASE"], contract["number"]) is not None:
+        errors["number"] = DUPLICATE_NUMBER_MESSAGE
+    if errors:
+        return _render_invalid_form(request.form, errors)
+    # 確認画面はT4-2で実装する。それまでは、入力画面に戻す
+    return _render_form(request.form)
 
 
 @bp.get("/contracts/<number>")
