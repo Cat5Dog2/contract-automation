@@ -3,7 +3,8 @@
 import pytest
 
 from contracts_app.rules import (
-    CAN_DELETE, CAN_EDIT, STATUSES, check_status_change, selectable_statuses, validate,
+    CAN_DELETE, CAN_EDIT, STATUSES, check_deletion, check_status_change, selectable_statuses,
+    validate,
 )
 from helpers import valid_input
 
@@ -164,3 +165,4 @@ def test_status_changes(current, allowed):
 def test_editable_and_deletable_statuses():
     assert {status for status in STATUSES if status in CAN_EDIT} == {"下書き", "確認中"}
     assert {status for status in STATUSES if status in CAN_DELETE} == {"下書き"}
+    assert {status for status in STATUSES if check_deletion(status) is None} == {"下書き"}

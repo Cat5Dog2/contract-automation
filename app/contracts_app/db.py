@@ -137,3 +137,8 @@ def insert_contract(connection, contract):
 def update_contract(connection, contract):
     """契約番号が一致する契約を、指定した内容に更新する。"""
     connection.execute(_UPDATE, contract)
+
+
+def delete_contract(connection, number):
+    """契約番号が一致する契約を削除する。"""
+    connection.execute("DELETE FROM contracts WHERE number = ?", (number,))

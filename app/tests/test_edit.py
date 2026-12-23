@@ -3,16 +3,14 @@
 import pytest
 
 from helpers import (
-    add_contract, assert_restart_required, find_confirmed, find_field, find_field_errors, open_db,
-    parse_html, press, read_contracts, shown_contract, shown_input, shown_messages, sign, tamper,
+    CHANGED_MESSAGE, DETAIL_URL, NUMBER, add_contract, assert_missing, assert_rejected,
+    assert_restart_required, change_directly, delete_directly, find_confirmed, find_field,
+    find_field_errors, parse_html, press, read_contracts, shown_contract, shown_input,
+    shown_messages, sign, tamper,
 )
 
-NUMBER = "C-2099-001"
-DETAIL_URL = f"/contracts/{NUMBER}"
 EDIT_URL = f"{DETAIL_URL}/edit"
 UPDATE_URL = f"{DETAIL_URL}/update"
-
-CHANGED_MESSAGE = "契約の内容が変わっています。詳細画面で今の内容を確認してください"
 
 
 def open_form(client):
@@ -57,39 +55,12 @@ def as_input(contract):
     return {field: str(value) for field, value in contract.items() if field != "number"}
 
 
-def change_directly(app, **values):
-    """確認画面の表示後の変更を再現するため、データベースを直接更新する。"""
-    with open_db(app) as connection:
-        for field, value in values.items():
-            connection.execute(
-                f"UPDATE contracts SET {field} = ? WHERE number = ?", (value, NUMBER)
-            )
-
-
-def delete_directly(app):
-    with open_db(app) as connection:
-        connection.execute("DELETE FROM contracts WHERE number = ?", (NUMBER,))
-
-
 def assert_only_changed(app, before, **values):
     """対象の契約の指定した項目だけが変わり、ほかの契約が変化していないことを確認する。"""
     assert read_contracts(app) == [
         {**contract, **values} if contract["number"] == NUMBER else contract
         for contract in before
     ]
-
-
-def assert_rejected(response, reason=None):
-    """409で、理由が表示されることを確認する。"""
-    assert response.status_code == 409
-    page = parse_html(response)
-    shown_reason = page.find(role="alert").get_text(strip=True)
-    assert shown_reason
-    if reason is not None:
-        assert shown_reason == reason
-    assert page.find("a", string=f"{NUMBER} の詳細")["href"] == DETAIL_URL
-    assert page.find("form") is None
-    assert page.find(role="status") is None
 
 
 def assert_status_must_be_reselected(response, status_code, expected):
@@ -103,13 +74,6 @@ def assert_status_must_be_reselected(response, status_code, expected):
     assert errors["status"]
     assert shown_input(page) == expected
     return page
-
-
-def assert_missing(response):
-    assert response.status_code == 404
-    assert parse_html(response).find(role="alert").get_text(strip=True) == (
-        "この契約は見つかりません。すでに削除されているかもしれません"
-    )
 
 
 # I-37

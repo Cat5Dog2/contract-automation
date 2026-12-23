@@ -10,5 +10,8 @@
     {% if can_edit %}
     <p><a href="{{ url_for('contracts.edit_contract', number=contract.number) }}">編集する</a></p>
     {% endif %}
+    {% if can_delete %}
+    <p><a href="{{ url_for('contracts.confirm_deletion', number=contract.number) }}">削除の確認へ</a></p>
+    {% endif %}
     <p><a href="{{ url_for('contracts.list_contracts') }}">一覧に戻る</a></p>
 {% endblock %}

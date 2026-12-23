@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}確認画面の有効期限が切れました{% endblock %}
+{% block content %}
+    <p role="alert">時間が過ぎました。もう一度、詳細画面からやり直してください</p>
+    <p><a href="{{ url_for('contracts.show_contract', number=number) }}">{{ number }} の詳細</a></p>
+    <p><a href="{{ url_for('contracts.list_contracts') }}">一覧に戻る</a></p>
+{% endblock %}
