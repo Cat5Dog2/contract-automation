@@ -7,6 +7,12 @@ from bs4 import BeautifulSoup
 
 from contracts_app.routes import sign_confirmation
 
+# add_contract で契約番号を指定しない場合の契約
+NUMBER = "C-2099-001"
+DETAIL_URL = f"/contracts/{NUMBER}"
+
+CHANGED_MESSAGE = "契約の内容が変わっています。詳細画面で今の内容を確認してください"
+
 
 def parse_html(response):
     return BeautifulSoup(response.get_data(as_text=True), "html.parser")
@@ -54,7 +60,7 @@ def valid_input(**values):
 def add_contract(app, **values):
     """契約を1件、データベースに直接追加する。指定しない項目には既定の値を使う。"""
     contract = {
-        "number": "C-2099-001",
+        "number": NUMBER,
         "name": "テスト用の契約",
         "customer": "テスト用のお客様",
         "service": "保守",
@@ -75,6 +81,20 @@ def add_contract(app, **values):
     return contract
 
 
+def change_directly(app, **values):
+    """確認画面の表示後の変更を再現するため、データベースを直接更新する。"""
+    with open_db(app) as connection:
+        for field, value in values.items():
+            connection.execute(
+                f"UPDATE contracts SET {field} = ? WHERE number = ?", (value, NUMBER)
+            )
+
+
+def delete_directly(app):
+    with open_db(app) as connection:
+        connection.execute("DELETE FROM contracts WHERE number = ?", (NUMBER,))
+
+
 def find_confirmed(page):
     return page.find("input", attrs={"name": "confirmed"})["value"]
 
@@ -83,6 +103,8 @@ def press(client, page, text, **extra):
     """確認画面のボタンを押す。extra は、画面にはない値を一緒に送信する場合に指定する。"""
     button = page.find("button", string=text)
     form = button.find_parent("form")
+    # ブラウザは、ボタンの formmethod、フォームの method の順に送信方法を決め、どちらもなければGETで送信する
+    assert button.get("formmethod", form.get("method", "get")).lower() == "post"
     values = {field["name"]: field["value"] for field in form.find_all("input")}
     return client.post(button.get("formaction", form["action"]), data={**values, **extra})
 
@@ -104,6 +126,26 @@ def assert_restart_required(response):
     assert page.find(role="alert").get_text(strip=True) == "もう一度、最初からやり直してください"
     # 内容を信頼できないため、入力内容を表示しない
     assert page.find("form") is None
+
+
+def assert_rejected(response, reason=None):
+    """409で、理由が表示されることを確認する。"""
+    assert response.status_code == 409
+    page = parse_html(response)
+    shown_reason = page.find(role="alert").get_text(strip=True)
+    assert shown_reason
+    if reason is not None:
+        assert shown_reason == reason
+    assert page.find("a", string=f"{NUMBER} の詳細")["href"] == DETAIL_URL
+    assert page.find("form") is None
+    assert page.find(role="status") is None
+
+
+def assert_missing(response):
+    assert response.status_code == 404
+    assert parse_html(response).find(role="alert").get_text(strip=True) == (
+        "この契約は見つかりません。すでに削除されているかもしれません"
+    )
 
 
 def find_fields(page):

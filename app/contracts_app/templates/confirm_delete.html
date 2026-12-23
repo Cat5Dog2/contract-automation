@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}削除内容の確認{% endblock %}
+{% block content %}
+    <p>まだ削除されていません。内容を確かめて、「削除する」を押してください。削除すると、元に戻せません。</p>
+
+    <dl>
+      <dt>契約番号</dt>
+      <dd>{{ contract.number }}</dd>
+      <dt>契約名</dt>
+      <dd>{{ contract.name }}</dd>
+      <dt>お客様名</dt>
+      <dd>{{ contract.customer }}</dd>
+    </dl>
+
+    {# 確認した契約のみを削除するため、送信する値は署名付きの confirmed だけにする #}
+    <form class="confirm" method="post" action="{{ url_for('contracts.delete_contract', number=contract.number) }}">
+      <input type="hidden" name="confirmed" value="{{ confirmed }}">
+      <button type="submit">削除する</button>
+    </form>
+    {# 保持する入力内容がないため、送信ではなくリンクで詳細画面に戻る #}
+    <p><a href="{{ url_for('contracts.show_contract', number=contract.number) }}">戻る</a></p>
+    <script src="{{ url_for('static', filename='confirm.js') }}"></script>
+{% endblock %}

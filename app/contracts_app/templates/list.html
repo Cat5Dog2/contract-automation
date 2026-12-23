@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}契約一覧{% endblock %}
 {% block content %}
+    {% for message in get_flashed_messages() %}
+    <p role="status">{{ message }}</p>
+    {% endfor %}
+
     <p><a href="{{ url_for('contracts.new_contract') }}">新しく登録する</a></p>
 
     <form class="search" method="get" action="{{ url_for('contracts.list_contracts') }}">

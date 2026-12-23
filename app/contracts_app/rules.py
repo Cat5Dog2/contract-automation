@@ -82,6 +82,13 @@ def check_status_change(current, new):
     return None
 
 
+def check_deletion(status):
+    """契約を削除できない理由を返す。できる場合は None を返す。"""
+    if status not in CAN_DELETE:
+        return f"状態が「{status}」の契約は削除できません"
+    return None
+
+
 def _check_number(value):
     if not value:
         return "契約番号を入力してください"
