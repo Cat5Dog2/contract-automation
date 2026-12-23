@@ -289,6 +289,7 @@ volumes:
 
 - シードデータは `seed.py` に30件を静的に定義する。乱数は使用しない
 - `write-answers` は、シードデータから件数と金額を集計し、`data/answers.md` に出力する
+- `data/answers.md` の改行コードは、`.gitattributes` でLFに固定する。Windowsでは、`write-answers` の出力（LF）とGitが取り出すファイル（CRLF）の違いだけで、「変更あり」と表示されるため
 
 ## 11. テスト方針
 
