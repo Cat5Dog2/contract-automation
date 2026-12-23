@@ -7,9 +7,18 @@ SERVICES = ("導入支援", "保守", "研修")
 STATUSES = ("下書き", "確認中", "確定")
 INITIAL_STATUS = "下書き"
 
+# 状態遷移ルール。画面表示とサーバー側の検証の両方で、この定義を使う
+NEXT_STATUS = {
+    "下書き": ["確認中"],
+    "確認中": ["下書き", "確定"],
+    "確定": [],
+}
+CAN_EDIT = {"下書き", "確認中"}
+CAN_DELETE = {"下書き"}
+
 DUPLICATE_NUMBER_MESSAGE = "同じ契約番号があります"
 
-# 状態は登録時に入力しないため、含めない
+# 状態は登録時に入力しないため、含めない。編集時の状態は check_status_change で検証する
 _INPUT_FIELDS = (
     "number", "name", "customer", "service", "start_date", "end_date", "amount", "owner", "note",
 )
@@ -51,6 +60,23 @@ def validate(form):
     if "amount" not in errors:
         contract["amount"] = int(contract["amount"])
     return contract, errors
+
+
+def selectable_statuses(current):
+    """編集画面で選べる状態（現在の状態と、遷移可能な状態）を返す。編集できない場合は空になる。"""
+    if current not in CAN_EDIT:
+        return []
+    return [current, *NEXT_STATUS[current]]
+
+
+def check_status_change(current, new):
+    """編集で状態を current から new にできない理由を返す。できる場合は None を返す。"""
+    if current not in CAN_EDIT:
+        return f"状態が「{current}」の契約は編集できません"
+    if new not in selectable_statuses(current):
+        choices = "".join(f"「{status}」" for status in NEXT_STATUS[current])
+        return f"状態「{current}」から変更できるのは、{choices}だけです"
+    return None
 
 
 def _check_number(value):

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}変更内容の確認{% endblock %}
+{% set labels = {
+  "name": "契約名",
+  "customer": "お客様名",
+  "service": "サービス種類",
+  "start_date": "開始日",
+  "end_date": "終了日",
+  "amount": "契約金額",
+  "owner": "担当者",
+  "status": "状態",
+  "note": "備考",
+} %}
+
+{% macro shown_value(field, value) %}{{ value | yen if field == "amount" else value }}{% endmacro %}
+
+{% block content %}
+    <p>契約 {{ original.number }} は、まだ変更されていません。変更前と変更後を確かめて、「変更を保存する」を押してください。</p>
+
+    <table class="changes">
+      <thead>
+        <tr>
+          <th scope="col">項目</th>
+          <th scope="col">変更前</th>
+          <th scope="col">変更後</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for field, label in labels.items() if contract[field] != original[field] %}
+        <tr>
+          <th scope="row">{{ label }}</th>
+          <td>{{ shown_value(field, original[field]) }}</td>
+          <td>{{ shown_value(field, contract[field]) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {# 確認した内容のみを保存するため、送信する値は署名付きの confirmed だけにする #}
+    <form class="confirm" method="post" action="{{ url_for('contracts.update_contract', number=original.number) }}">
+      <input type="hidden" name="confirmed" value="{{ confirmed }}">
+      <button type="submit">変更を保存する</button>
+      <button type="submit" formaction="{{ url_for('contracts.return_to_edit_contract', number=original.number) }}">戻る</button>
+    </form>
+    <script src="{{ url_for('static', filename='confirm.js') }}"></script>
+{% endblock %}

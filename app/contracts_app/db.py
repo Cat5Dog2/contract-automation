@@ -34,6 +34,14 @@ VALUES
     (:number, :name, :customer, :service, :start_date, :end_date, :amount, :owner, :status, :note)
 """
 
+# 契約番号は登録後に変更できないため、更新する項目に含めない
+_UPDATE = """
+UPDATE contracts SET
+    name = :name, customer = :customer, service = :service, start_date = :start_date,
+    end_date = :end_date, amount = :amount, owner = :owner, status = :status, note = :note
+WHERE number = :number
+"""
+
 # 部分一致に LIKE を使うと、入力した % や _ が「任意の文字」として扱われるため、instr を使う
 _SEARCH_CONDITION = """
     (:number = '' OR instr(number, :number) > 0)
@@ -124,3 +132,8 @@ def insert_contract(connection, contract):
             raise
         return False
     return True
+
+
+def update_contract(connection, contract):
+    """契約番号が一致する契約を、指定した内容に更新する。"""
+    connection.execute(_UPDATE, contract)

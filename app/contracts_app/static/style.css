@@ -73,6 +73,17 @@ td {
   white-space: normal;
 }
 
+.changes {
+  margin-bottom: 1rem;
+}
+
+/* 変更前と変更後の違いを見落とさないよう、連続する空白と改行をそのまま表示し、長い値は折り返す */
+.changes td {
+  min-width: 7rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 th {
   background: #eee;
 }
