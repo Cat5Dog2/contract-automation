@@ -44,7 +44,7 @@
 
 ②以降で必要になるものは、各フェーズの着手時に追記します。
 
-## 起動方法（T1の実装後）
+## 起動方法
 
 Docker Desktopを起動し、`compose.yaml` があるリポジトリのルートディレクトリで実行します。初回と依存パッケージの変更時は、次のコマンドでイメージをビルドして起動します。
 
@@ -54,17 +54,17 @@ docker compose up --build
 
 2回目以降は `docker compose up` で起動できます。ブラウザで <http://localhost:8000> を開き、「契約一覧」が表示されることを確認します。アクセスできるのはローカル環境のみです。
 
-停止するには、起動したターミナルで `Ctrl + C` を押します。T2で実装する契約データは、停止後も保持されます。
+停止するには、起動したターミナルで `Ctrl + C` を押します。契約データは、停止後も保持されます。
 
 ## 主要コマンド
 
 アプリの起動中に、別のターミナルを開き、同じディレクトリで実行します。
 
-| 実装時期 | 用途 | コマンド |
-|---|---|---|
-| T1 | テストの実行 | `docker compose exec app pytest` |
-| T2 | データの初期化（シードデータ30件に戻す） | `docker compose exec app flask reset-db` |
-| T2 | シードデータから `data/answers.md` を生成 | `docker compose exec app flask write-answers` |
+| 用途 | コマンド |
+|---|---|
+| テストの実行 | `docker compose exec app pytest` |
+| データの初期化（シードデータ30件に戻す） | `docker compose exec app flask reset-db` |
+| シードデータから `data/answers.md` を生成 | `docker compose exec app flask write-answers` |
 
 **`reset-db` を実行すると、それまでに追加・変更・削除した内容は失われます。** 初期状態に戻す場合にのみ実行してください。
 
