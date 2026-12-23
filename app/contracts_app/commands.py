@@ -7,10 +7,8 @@ from flask import current_app
 from flask.cli import with_appcontext
 
 from .db import reset_db
+from .rules import SERVICES, STATUSES
 from .seed import CONTRACTS
-
-_STATUSES = ("下書き", "確認中", "確定")
-_SERVICES = ("導入支援", "保守", "研修")
 
 
 @click.command("reset-db")
@@ -44,11 +42,11 @@ def _build_answers():
         "",
         "## 状態別",
         "",
-        *_table("状態", _group_by("status", _STATUSES)),
+        *_table("状態", _group_by("status", STATUSES)),
         "",
         "## サービス種類別",
         "",
-        *_table("サービス種類", _group_by("service", _SERVICES)),
+        *_table("サービス種類", _group_by("service", SERVICES)),
     ]
     return "\n".join(lines) + "\n"
 
