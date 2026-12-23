@@ -99,6 +99,15 @@ def show_not_found(error):
     return render_template("not_found.html"), 404
 
 
+@bp.app_errorhandler(405)
+def show_method_not_allowed(error):
+    # URLの照合で起きるエラーは、bp.errorhandler では受け取れない
+    response = error.get_response()
+    # 受け付けるメソッドを伝える Allow ヘッダーを残すため、本文だけを差し替える
+    response.set_data(render_template("method_not_allowed.html"))
+    return response
+
+
 @bp.errorhandler(409)
 def show_conflict(error):
     number = request.view_args["number"]
