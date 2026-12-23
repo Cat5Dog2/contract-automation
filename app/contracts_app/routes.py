@@ -2,7 +2,7 @@
 
 import re
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from . import db
@@ -77,6 +77,20 @@ def show_invalid_confirmation(error):
     return render_template("invalid_confirmation.html"), 400
 
 
+def _save_completion_message(number, message):
+    """完了メッセージを、契約番号ごとに預けておく。"""
+    session["completion_messages"] = {**session.get("completion_messages", {}), number: message}
+
+
+def _take_completion_message(number):
+    """この契約の完了メッセージだけを取り出す。ほかの契約のメッセージは残す。"""
+    messages = dict(session.get("completion_messages", {}))
+    message = messages.pop(number, None)
+    if message is not None:
+        session["completion_messages"] = messages
+    return message
+
+
 def _render_form(values, errors=None, alert=None):
     """入力画面を表示する。values は、エラーになった値も含めてそのまま表示する。"""
     return render_template(
@@ -135,10 +149,10 @@ def create_contract():
     if errors:
         return _render_invalid_form(confirmed, errors)
 
-    # どの契約の完了メッセージかを画面側で判別できるよう、契約番号を分類に使う
-    flash(f"契約 {contract['number']} を登録しました", category=contract["number"])
+    number = contract["number"]
+    _save_completion_message(number, f"契約 {number} を登録しました")
     # 再読み込みしても登録が再実行されないよう、GETの画面へ移動させる
-    return redirect(url_for("contracts.show_contract", number=contract["number"]), 303)
+    return redirect(url_for("contracts.show_contract", number=number), 303)
 
 
 @bp.get("/contracts/<number>")
@@ -146,4 +160,6 @@ def show_contract(number):
     contract = db.get_contract(current_app.config["DATABASE"], number)
     if contract is None:
         return render_template("not_found.html"), 404
-    return render_template("detail.html", contract=contract)
+    return render_template(
+        "detail.html", contract=contract, completion_message=_take_completion_message(number)
+    )

@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 {% block title %}契約の詳細{% endblock %}
 {% block content %}
-    {# 失敗した画面や、ほかの契約の画面に表示しないよう、この契約の完了メッセージだけを取り出す #}
-    {% for message in get_flashed_messages(category_filter=[contract.number]) %}
-    <p role="status">{{ message }}</p>
-    {% endfor %}
+    {% if completion_message %}
+    <p role="status">{{ completion_message }}</p>
+    {% endif %}
 
     {% include "_contract.html" %}
 

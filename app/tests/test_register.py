@@ -254,6 +254,12 @@ def shown_total(client):
     return parse_html(client.get("/contracts")).find(id="total-count").get_text(strip=True)
 
 
+def shown_messages(client, url):
+    """画面を開き、表示された完了メッセージを返す。"""
+    page = parse_html(client.get(url))
+    return [element.get_text(strip=True) for element in page.find_all(role="status")]
+
+
 def assert_duplicate_number(response):
     assert response.status_code == 422
     page = parse_html(response)
@@ -403,16 +409,22 @@ def test_second_confirmation_with_same_number_is_rejected(app, client):
     assert_only_added(app, before, registered(first_values))
 
 
-# I-33（完了メッセージは、登録した契約の詳細画面だけに表示する）
-def test_completion_message_is_not_shown_for_other_contract(app, client):
-    add_contract(app, number="C-2099-002")
-    response = press(client, open_confirmation(client, valid_input()), "登録する")
-    assert response.status_code == 303
+# I-33（完了メッセージは、登録した契約の詳細画面だけに表示し、ほかの画面を先に開いても失われない）
+def test_completion_message_is_kept_until_detail_page_is_opened(app, client):
+    add_contract(app, number="C-2099-009")
+    numbers = ["C-2099-001", "C-2099-002"]
+    for number in numbers:
+        page = open_confirmation(client, valid_input(number=number))
+        assert press(client, page, "登録する").status_code == 303
 
-    # 詳細画面への移動より先に、別の契約を開く
-    other = parse_html(client.get("/contracts/C-2099-002"))
+    # 詳細画面への移動より先に、失敗した画面、一覧画面、ほかの契約の詳細画面を開く
+    assert_duplicate_number(press(client, page, "登録する"))
+    assert shown_messages(client, "/contracts") == []
+    assert shown_messages(client, "/contracts/C-2099-009") == []
 
-    assert other.find(role="status") is None
+    for number in numbers:
+        assert shown_messages(client, f"/contracts/{number}") == [f"契約 {number} を登録しました"]
+        assert shown_messages(client, f"/contracts/{number}") == []
 
 
 # I-34
