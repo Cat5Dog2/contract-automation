@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}確認内容が無効です{% endblock %}
+{% block content %}
+    <p role="alert">もう一度、最初からやり直してください</p>
+    <p><a href="{{ url_for('contracts.list_contracts') }}">一覧に戻る</a></p>
+{% endblock %}

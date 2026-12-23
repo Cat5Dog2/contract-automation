@@ -3,9 +3,10 @@
 import re
 
 from flask import Blueprint, current_app, redirect, render_template, request, url_for
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from . import db
-from .rules import DUPLICATE_NUMBER_MESSAGE, SERVICES, STATUSES, validate
+from .rules import DUPLICATE_NUMBER_MESSAGE, INITIAL_STATUS, SERVICES, STATUSES, validate
 
 bp = Blueprint("contracts", __name__)
 
@@ -45,6 +46,29 @@ def list_contracts():
     return render_template("list.html", conditions=conditions, result=result, statuses=STATUSES)
 
 
+def _confirmation_serializer():
+    return URLSafeTimedSerializer(current_app.secret_key, salt="confirmation")
+
+
+def sign_confirmation(operation, contract):
+    """確認画面に表示する内容に署名を付ける。別の操作に流用されないよう、操作の種類も含める。"""
+    return _confirmation_serializer().dumps({"operation": operation, "contract": contract})
+
+
+def _load_confirmation(operation):
+    """確認画面から届いた署名を検証し、確認済みの内容を返す。無効な場合は BadSignature を出す。"""
+    confirmed = _confirmation_serializer().loads(request.form.get("confirmed", ""))
+    if confirmed["operation"] != operation:
+        raise BadSignature("別の操作の署名")
+    return confirmed["contract"]
+
+
+@bp.errorhandler(BadSignature)
+def show_invalid_confirmation(error):
+    # 内容を信頼できないため、入力内容は表示しない
+    return render_template("invalid_confirmation.html"), 400
+
+
 def _render_form(values, errors=None, alert=None):
     """入力画面を表示する。values は、エラーになった値も含めてそのまま表示する。"""
     return render_template(
@@ -69,8 +93,17 @@ def confirm_new_contract():
         errors["number"] = DUPLICATE_NUMBER_MESSAGE
     if errors:
         return _render_invalid_form(request.form, errors)
-    # 確認画面はT4-2で実装する。それまでは、入力画面に戻す
-    return _render_form(request.form)
+    return render_template(
+        "confirm.html",
+        contract={**contract, "status": INITIAL_STATUS},
+        confirmed=sign_confirmation("create", contract),
+    )
+
+
+@bp.post("/contracts/new")
+def return_to_new_contract():
+    # 承認を待つ間に時間が過ぎても入力し直さずに済むよう、有効期限は確かめない
+    return _render_form(_load_confirmation("create"))
 
 
 @bp.get("/contracts/<number>")

@@ -1,6 +1,6 @@
 """詳細画面のテスト。"""
 
-from helpers import add_contract, parse_html
+from helpers import add_contract, parse_html, shown_contract
 
 
 # I-17
@@ -23,9 +23,7 @@ def test_detail_page_shows_all_fields(app, client):
 
     assert response.status_code == 200
     page = parse_html(response)
-    labels = [element.get_text() for element in page.find_all("dt")]
-    values = [element.get_text() for element in page.find_all("dd")]
-    assert list(zip(labels, values, strict=True)) == [
+    assert list(shown_contract(page).items()) == [
         ("契約番号", "C-2099-001"),
         ("契約名", "詳細表示の確認"),
         ("お客様名", "テスト用のお客様"),

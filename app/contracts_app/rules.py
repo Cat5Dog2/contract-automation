@@ -5,6 +5,7 @@ from datetime import date
 
 SERVICES = ("導入支援", "保守", "研修")
 STATUSES = ("下書き", "確認中", "確定")
+INITIAL_STATUS = "下書き"
 
 DUPLICATE_NUMBER_MESSAGE = "同じ契約番号があります"
 
