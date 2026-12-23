@@ -1,5 +1,7 @@
 """一覧画面のテスト。"""
 
+import re
+
 import pytest
 
 from helpers import add_contract, parse_html, read_contracts
@@ -150,7 +152,8 @@ def test_search_without_matches_shows_message(client, query):
 
 # I-16
 @pytest.mark.parametrize(
-    ("page_value", "displayed_page"), [("0", 1), ("-1", 1), ("abc", 1), ("999", 3)]
+    ("page_value", "displayed_page"),
+    [("0", 1), ("-1", 1), ("abc", 1), ("999", 3), ("1_0", 1), ("+2", 1), ("２", 1)],
 )
 def test_invalid_page_shows_nearest_page(client, page_value, displayed_page):
     page = open_list(client, page=page_value)
@@ -178,10 +181,10 @@ def test_list_page_structure(app, client):
     for field in fields:
         assert page.find("label", attrs={"for": field["id"]}) is not None
 
-    # 契約金額の合計と、初期化ボタンがないこと
-    amounts = [contract["amount"] for contract in read_contracts(app)]
-    text = page.get_text()
-    assert "合計" not in text
-    assert f"{sum(amounts):,}" not in text  # 全件の合計
-    assert f"{sum(amounts[:10]):,}" not in text  # 表示中のページの合計
+    # 初期化ボタンがないこと
     assert [button.get_text(strip=True) for button in page.find_all("button")] == ["検索する"]
+
+    # 契約金額の合計がないこと。表の本体は契約の行だけで、その外側に金額らしい4桁以上の数値がない
+    assert shown_numbers(page) == [contract["number"] for contract in read_contracts(app)[:10]]
+    page.select_one("tbody").extract()
+    assert page.find_all(string=re.compile(r"[0-9,]{4,}")) == []

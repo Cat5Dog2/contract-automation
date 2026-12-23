@@ -1,5 +1,7 @@
 """URLと画面の対応付け。"""
 
+import re
+
 from flask import Blueprint, current_app, redirect, render_template, request, url_for
 
 from . import db
@@ -16,6 +18,13 @@ def format_yen(amount):
     return f"{amount:,}円"
 
 
+def _parse_page(value):
+    """半角数字だけのページ番号を数値にする。int だけでは 1_0 や全角数字も通過するため、先に形式を確かめる。"""
+    if not re.fullmatch(r"[0-9]+", value):
+        raise ValueError(value)
+    return int(value)
+
+
 @bp.get("/")
 def index():
     return redirect(url_for("contracts.list_contracts"))
@@ -27,8 +36,8 @@ def list_contracts():
     conditions = {
         field: value for field in _SEARCH_FIELDS if (value := request.args.get(field))
     }
-    # 数値でないページ番号は、1ページ目として扱う
-    page = request.args.get("page", default=1, type=int)
+    # _parse_page が ValueError を出した場合は、default の1ページ目になる
+    page = request.args.get("page", default=1, type=_parse_page)
     result = db.search_contracts(current_app.config["DATABASE"], **conditions, page=page)
     return render_template("list.html", conditions=conditions, result=result, statuses=STATUSES)
 
