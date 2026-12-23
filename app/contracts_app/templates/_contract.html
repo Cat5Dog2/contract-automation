@@ -1,0 +1,22 @@
+    <dl>
+      <dt>契約番号</dt>
+      <dd>{{ contract.number }}</dd>
+      <dt>契約名</dt>
+      <dd>{{ contract.name }}</dd>
+      <dt>お客様名</dt>
+      <dd>{{ contract.customer }}</dd>
+      <dt>サービス種類</dt>
+      <dd>{{ contract.service }}</dd>
+      <dt>開始日</dt>
+      <dd>{{ contract.start_date }}</dd>
+      <dt>終了日</dt>
+      <dd>{{ contract.end_date }}</dd>
+      <dt>契約金額</dt>
+      <dd>{{ contract.amount | yen }}</dd>
+      <dt>担当者</dt>
+      <dd>{{ contract.owner }}</dd>
+      <dt>状態</dt>
+      <dd>{{ contract.status }}</dd>
+      <dt>備考</dt>
+      <dd>{{ contract.note }}</dd>
+    </dl>

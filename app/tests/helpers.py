@@ -10,6 +10,13 @@ def parse_html(response):
     return BeautifulSoup(response.get_data(as_text=True), "html.parser")
 
 
+def shown_contract(page):
+    """詳細画面と確認画面に表示された項目を {項目名: 値} に変換する。"""
+    labels = [element.get_text() for element in page.find_all("dt")]
+    values = [element.get_text() for element in page.find_all("dd")]
+    return dict(zip(labels, values, strict=True))
+
+
 @contextmanager
 def open_db(app):
     """事前準備と結果の確認のため、テスト用のデータベースを直接開く。"""

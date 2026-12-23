@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}登録内容の確認{% endblock %}
+{% block content %}
+    <p>まだ登録されていません。内容を確かめてください。</p>
+
+    {% include "_contract.html" %}
+
+    {# 確認した内容のみを保存するため、送信する値は署名付きの confirmed だけにする #}
+    <form class="confirm" method="post" action="{{ url_for('contracts.return_to_new_contract') }}">
+      <input type="hidden" name="confirmed" value="{{ confirmed }}">
+      <button type="submit">戻る</button>
+    </form>
+{% endblock %}
