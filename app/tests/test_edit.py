@@ -92,6 +92,19 @@ def assert_rejected(response, reason=None):
     assert page.find(role="status") is None
 
 
+def assert_status_must_be_reselected(response, status_code, expected):
+    """入力画面に戻り、状態だけを選び直すよう求められ、ほかの入力内容は残ることを確認する。"""
+    assert response.status_code == status_code
+    page = parse_html(response)
+    assert page.h1.get_text(strip=True) == "契約の編集"
+    assert page.find(role="alert").get_text(strip=True)
+    errors = find_field_errors(page)
+    assert errors.keys() == {"status"}
+    assert errors["status"]
+    assert shown_input(page) == expected
+    return page
+
+
 def assert_missing(response):
     assert response.status_code == 404
     assert parse_html(response).find(role="alert").get_text(strip=True) == (
@@ -267,11 +280,25 @@ def test_disallowed_status_changes(app, client, status):
     contract = add_contract(app, status="下書き")
     before = read_contracts(app)
 
-    assert_rejected(submit_form(client, status=status))
+    response = submit_form(client, name=" 変更後の契約 ", status=status)
+
+    # 入力された値をそのまま残し、状態だけを現在の状態に戻す
+    expected = {**as_input(contract), "name": " 変更後の契約 ", "status": "下書き"}
+    assert_status_must_be_reselected(response, 409, expected)
 
     confirmed = sign(app, "edit", {**contract, "status": status}, contract)
     assert_rejected(client.post(UPDATE_URL, data={"confirmed": confirmed}))
     assert read_contracts(app) == before
+
+
+# I-42（ほかの項目のエラーも、まとめて表示する）
+def test_disallowed_status_is_reported_with_other_errors(app, client):
+    add_contract(app, status="下書き")
+
+    response = submit_form(client, owner="", status="確定")
+
+    assert response.status_code == 409
+    assert find_field_errors(parse_html(response)).keys() == {"owner", "status"}
 
 
 # I-43
@@ -316,6 +343,55 @@ def test_back_button_keeps_values(app, client, clock, seconds):
     }
     assert find_field_errors(form_page) == {}
     assert form_page.find(role="alert") is None
+    assert read_contracts(app) == before
+
+
+# I-44、I-47（確認画面の表示後に、選んだ状態へ変更できなくなった）
+@pytest.mark.parametrize(
+    ("button", "seconds", "status_code"),
+    [("戻る", 0, 200), ("戻る", 1801, 200), ("変更を保存する", 1801, 400)],
+)
+def test_input_is_kept_if_selected_status_became_unavailable(
+    app, client, clock, button, seconds, status_code
+):
+    contract = add_contract(app, status="確認中")
+    changes = {"name": "変更後の契約", "note": "1行目\n2行目"}
+    page = open_confirmation(client, **changes, status="確定")
+    change_directly(app, status="下書き")
+    before = read_contracts(app)
+    clock.advance(seconds)
+
+    response = press(client, page, button)
+
+    expected = {**as_input(contract), **changes, "status": "下書き"}
+    form_page = assert_status_must_be_reselected(response, status_code, expected)
+    options = find_field(form_page, "status").find_all("option")
+    assert [option["value"] for option in options] == ["下書き", "確認中"]
+    assert read_contracts(app) == before
+
+    # 状態を選び直さなくても、残った入力内容で確認画面へ進める
+    form = form_page.find("form", method="post")
+    page = parse_html(client.post(form["action"], data=shown_input(form_page)))
+    assert shown_changes(page).keys() == {"契約名", "備考"}
+
+
+# I-44、I-47（確認画面の表示後に、編集できなくなった）
+@pytest.mark.parametrize(
+    ("button", "seconds"), [("戻る", 0), ("戻る", 1801), ("変更を保存する", 1801)]
+)
+def test_input_is_not_kept_if_contract_became_uneditable(app, client, clock, button, seconds):
+    add_contract(app, status="確認中")
+    page = open_confirmation(client, name="変更後の契約", status="確定")
+    clock.advance(seconds)
+
+    change_directly(app, status="確定")
+    before = read_contracts(app)
+    assert_rejected(press(client, page, button), "状態が「確定」の契約は編集できません")
+    assert read_contracts(app) == before
+
+    delete_directly(app)
+    before = read_contracts(app)
+    assert_missing(press(client, page, button))
     assert read_contracts(app) == before
 
 

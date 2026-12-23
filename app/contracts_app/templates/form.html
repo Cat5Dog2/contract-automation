@@ -59,11 +59,13 @@
       {% if original %}
       <div class="field">
         <label for="status">状態</label>
-        <select id="status" name="status">
+        {# 先頭は現在の状態。選んだ状態に変更できなくなった場合は、現在の状態が選ばれる #}
+        <select id="status" name="status"{{ description("status") }}>
           {% for status in statuses %}
           <option value="{{ status }}"{% if status == values.status %} selected{% endif %}>{{ status }}</option>
           {% endfor %}
         </select>
+        {{ error_message("status") }}
       </div>
       {% endif %}
       <div class="field">

@@ -75,7 +75,10 @@ def check_status_change(current, new):
         return f"状態が「{current}」の契約は編集できません"
     if new not in selectable_statuses(current):
         choices = "".join(f"「{status}」" for status in NEXT_STATUS[current])
-        return f"状態「{current}」から変更できるのは、{choices}だけです"
+        return (
+            f"「{new}」には変更できません。今の状態「{current}」から変更できるのは、"
+            f"{choices}だけです。状態を選び直してください"
+        )
     return None
 
 

@@ -121,8 +121,9 @@ def shown_input(page):
     values = {}
     for name, field in find_fields(page).items():
         if field.name == "select":
-            selected = field.select_one("option[selected]")
-            values[name] = selected["value"] if selected else ""
+            # ブラウザは、選択の指定がない場合に先頭の選択肢を選ぶ
+            selected = field.select_one("option[selected]") or field.option
+            values[name] = selected["value"]
         elif field.name == "textarea":
             # ブラウザは、開始タグの直後の改行を1つだけ無視する
             values[name] = field.get_text().removeprefix("\n")

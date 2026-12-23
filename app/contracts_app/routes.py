@@ -20,6 +20,7 @@ _SEARCH_FIELDS = ("number", "customer", "status")
 # 確認画面の有効期限（秒）
 _CONFIRMATION_MAX_AGE = 30 * 60
 
+_INVALID_MESSAGE = "入力内容に誤りがあります。各項目の説明を確認して、修正してください"
 _EXPIRED_MESSAGE = "時間が過ぎました。内容を確かめて、もう一度『確認する』を押してください"
 
 
@@ -134,8 +135,7 @@ def _render_form(values, errors=None, alert=None, original=None):
 
 
 def _render_invalid_form(values, errors, original=None):
-    alert = "入力内容に誤りがあります。各項目の説明を確認して、修正してください"
-    return _render_form(values, errors, alert, original), 422
+    return _render_form(values, errors, _INVALID_MESSAGE, original), 422
 
 
 @bp.get("/contracts/new")
@@ -210,18 +210,23 @@ def _reject_status_change(current, new):
         abort(409, reason)
 
 
-def _get_editable_contract(number, new_status=None):
-    """編集前の契約を取得する。存在しない場合は404、状態遷移ルールに反する場合は409で中断する。
-
-    new_status を省略すると、状態を変えずに編集できるかどうかだけを確かめる。
-    """
+def _get_editable_contract(number):
+    """編集前の契約を取得する。存在しない場合は404、編集できない状態の場合は409で中断する。"""
     contract = db.get_contract(current_app.config["DATABASE"], number)
     if contract is None:
         abort(404)
-    _reject_status_change(
-        contract["status"], contract["status"] if new_status is None else new_status
-    )
+    # 状態を変えない編集もできなければ、編集できない契約と判断できる
+    _reject_status_change(contract["status"], contract["status"])
     return contract
+
+
+def _find_status_error(original, status):
+    """選ばれた状態に変更できない場合に、状態の欄に表示するエラーを返す。
+
+    契約は編集できるため、中断せずに入力画面へ戻し、ほかの入力内容が失われないようにする。
+    """
+    reason = check_status_change(original["status"], status)
+    return {"status": reason} if reason else {}
 
 
 @bp.get("/contracts/<number>/edit")
@@ -232,10 +237,14 @@ def edit_contract(number):
 
 @bp.post("/contracts/<number>/edit/confirm")
 def confirm_edited_contract(number):
+    original = _get_editable_contract(number)
     status = request.form.get("status", "")
-    original = _get_editable_contract(number, status)
+    status_error = _find_status_error(original, status)
     # 契約番号は変更できないため、送信された値ではなくURLの値を使う
     contract, errors = validate({**request.form.to_dict(), "number": number})
+    if status_error:
+        errors = {**errors, **status_error}
+        return _render_form(request.form, errors, _INVALID_MESSAGE, original), 409
     if errors:
         return _render_invalid_form(request.form, errors, original)
     contract["status"] = status
@@ -254,7 +263,10 @@ def confirm_edited_contract(number):
 def return_to_edit_contract(number):
     # 登録と同じく、有効期限は確かめない
     contract = _load_confirmation("edit", number)["contract"]
-    return _render_form(contract, original=_get_editable_contract(number, contract["status"]))
+    original = _get_editable_contract(number)
+    # 確認画面の表示後に契約の状態が変わり、選んだ状態に変更できなくなっている場合がある
+    errors = _find_status_error(original, contract["status"])
+    return _render_form(contract, errors, _INVALID_MESSAGE if errors else None, original)
 
 
 @bp.post("/contracts/<number>/update")
@@ -263,8 +275,9 @@ def update_contract(number):
         confirmed = _load_confirmation("edit", number, max_age=_CONFIRMATION_MAX_AGE)
     except SignatureExpired:
         contract = _load_confirmation("edit", number)["contract"]
-        original = _get_editable_contract(number, contract["status"])
-        return _render_form(contract, alert=_EXPIRED_MESSAGE, original=original), 400
+        original = _get_editable_contract(number)
+        errors = _find_status_error(original, contract["status"])
+        return _render_form(contract, errors, _EXPIRED_MESSAGE, original), 400
 
     status = confirmed["contract"]["status"]
     # 検証から保存までの間に、ほかの変更が割り込まないようにする
