@@ -103,6 +103,8 @@ def press(client, page, text, **extra):
     """確認画面のボタンを押す。extra は、画面にはない値を一緒に送信する場合に指定する。"""
     button = page.find("button", string=text)
     form = button.find_parent("form")
+    # ブラウザは、ボタンの formmethod、フォームの method の順に送信方法を決め、どちらもなければGETで送信する
+    assert button.get("formmethod", form.get("method", "get")).lower() == "post"
     values = {field["name"]: field["value"] for field in form.find_all("input")}
     return client.post(button.get("formaction", form["action"]), data={**values, **extra})
 
