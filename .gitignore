@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# 認証情報
+.env
+.env.*
+!.env.example
+
+# データベース（本体はDockerボリューム内。テストなどでホスト側に生成された場合に除外する）
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Playwright（②③で使用）
+.playwright-mcp/
+test-results/
+playwright-report/
+.auth/
+storage-state*.json
+storage_state*.json
+storageState*.json
+
+# Excelの一時ファイル
+~$*
+
+# ローカル環境固有の設定
+.claude/settings.local.json
+CLAUDE.local.md
+.idea/
+.vscode/
+
+# OSの自動生成ファイル
+.DS_Store
+Thumbs.db
+desktop.ini
