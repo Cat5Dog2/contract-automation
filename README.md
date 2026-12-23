@@ -29,7 +29,7 @@
 | フェーズ | 内容 | 使用技術 | ステータス |
 |---|---|---|---|
 | ① | 練習用アプリの開発 | Python・Flask・SQLite・Docker | 完了 |
-| ② | AIによる画面操作 | Playwright MCP | 未着手 |
+| ② | AIによる画面操作 | Playwright MCP | 進行中 |
 | ③ | Pythonによる画面操作の自動化 | Playwright for Python | 未着手 |
 | ④ | MCPツールの自作 | MCP Python SDK | 未着手 |
 | ⑤ | 定型・例外の振り分けと、AIと人の協働による例外対応 | 未定 | 未着手 |
