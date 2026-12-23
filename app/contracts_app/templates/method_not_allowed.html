@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}この画面は直接開けません{% endblock %}
+{% block content %}
+    <p role="alert">一覧に戻り、契約の内容を確かめてから、もう一度やり直してください</p>
+    <p><a href="{{ url_for('contracts.list_contracts') }}">一覧に戻る</a></p>
+{% endblock %}
