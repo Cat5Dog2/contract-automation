@@ -1,7 +1,11 @@
 """登録のテスト。"""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
+from contracts_app import db
 from contracts_app.routes import sign_confirmation
 from helpers import add_contract, parse_html, read_contracts, shown_contract, valid_input
 
@@ -42,10 +46,15 @@ def press(client, page, text, **extra):
     return client.post(button.get("formaction", form["action"]), data={**values, **extra})
 
 
+def sign(app, operation, contract):
+    """画面操作では作れない署名付きデータを作る。"""
+    with app.app_context():
+        return sign_confirmation(operation, contract)
+
+
 def tamper(app, confirmed):
     """署名はそのままで、内容だけを別の契約に差し替える。"""
-    with app.app_context():
-        other = sign_confirmation("create", valid_input(name="改ざんした契約"))
+    other = sign(app, "create", valid_input(name="改ざんした契約"))
     return ".".join([other.rsplit(".", 2)[0], *confirmed.rsplit(".", 2)[1:]])
 
 
@@ -239,3 +248,246 @@ def test_back_button_requires_valid_signature(app, client):
     assert_restart_required(
         client.post("/contracts/new", data={"confirmed": tamper(app, confirmed)})
     )
+
+
+def shown_total(client):
+    return parse_html(client.get("/contracts")).find(id="total-count").get_text(strip=True)
+
+
+def assert_duplicate_number(response):
+    assert response.status_code == 422
+    page = parse_html(response)
+    assert page.find(role="alert") is not None
+    assert find_field_errors(page) == {"number": "同じ契約番号があります"}
+
+
+def registered(values):
+    """入力した値から、保存されるはずの契約を組み立てる。"""
+    return {**values, "amount": int(values["amount"]), "status": "下書き"}
+
+
+def assert_only_added(app, before, contract):
+    """指定した契約だけが追加され、ほかの契約が変化していないことを確認する。"""
+    # C-2099- で始まる契約番号は、シードデータより後に並ぶ
+    assert read_contracts(app) == [*before, contract]
+
+
+# I-28
+def test_register_contract(app, client):
+    before = read_contracts(app)
+    values = valid_input(note="1行目\n2行目")
+
+    response = press(client, open_confirmation(client, values), "登録する")
+
+    assert response.status_code == 303
+    assert response.location == "/contracts/C-2099-001"
+    page = parse_html(client.get(response.location))
+    messages = [element.get_text(strip=True) for element in page.find_all(role="status")]
+    assert messages == ["契約 C-2099-001 を登録しました"]
+    assert shown_contract(page)["状態"] == "下書き"
+    assert shown_total(client) == "31件"
+    assert_only_added(app, before, registered(values))
+
+    # 契約番号で検索し、一覧と詳細に入力どおりの内容が表示されること
+    result = parse_html(client.get("/contracts", query_string={"number": "C-2099-001"}))
+    assert result.find(id="total-count").get_text(strip=True) == "1件"
+    cells = [cell.get_text(strip=True) for cell in result.select("tbody td")]
+    assert cells == [
+        "C-2099-001", "テスト用の契約", "テスト用のお客様", "保守",
+        "2027-01-31", "2027-12-31", "1,200,000円", "下書き", "C-2099-001 の詳細",
+    ]
+    detail = parse_html(client.get(result.select_one("tbody a")["href"]))
+    assert shown_contract(detail) == {
+        "契約番号": "C-2099-001",
+        "契約名": "テスト用の契約",
+        "お客様名": "テスト用のお客様",
+        "サービス種類": "保守",
+        "開始日": "2027-01-31",
+        "終了日": "2027-12-31",
+        "契約金額": "1,200,000円",
+        "担当者": "テスト担当",
+        "状態": "下書き",
+        "備考": "1行目\n2行目",
+    }
+
+
+# I-29
+def test_register_boundary_values(app, client):
+    before = read_contracts(app)
+    values = valid_input(
+        name="名" * 50,
+        customer="客" * 50,
+        start_date="2027-01-31",
+        end_date="2027-01-31",
+        amount="1",
+        owner="担" * 30,
+        note="備" * 200,
+    )
+
+    response = press(client, open_confirmation(client, values), "登録する")
+
+    assert response.status_code == 303
+    assert_only_added(app, before, registered(values))
+
+
+# I-30
+def test_register_ignores_values_outside_confirmed(app, client):
+    before = read_contracts(app)
+    values = valid_input()
+    page = open_confirmation(client, values)
+
+    response = press(client, page, "登録する", status="確定", name="別の契約名", number="C-2099-002")
+
+    assert response.status_code == 303
+    assert_only_added(app, before, registered(values))
+
+
+# I-31
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("number", "C-2099-1"), ("name", "あ" * 51), ("end_date", "2027-01-30"), ("amount", 0)],
+)
+def test_register_validates_signed_contract_again(app, client, field, value):
+    before = read_contracts(app)
+    confirmed = sign(app, "create", {**valid_input(amount=1200000), field: value})
+
+    response = client.post("/contracts", data={"confirmed": confirmed})
+
+    assert response.status_code == 422
+    assert find_field_errors(parse_html(response)).keys() == {field}
+    assert read_contracts(app) == before
+
+
+# I-32
+def test_reload_after_register_does_not_add_contract(app, client):
+    response = press(client, open_confirmation(client, valid_input()), "登録する")
+    assert client.get(response.location).status_code == 200
+    after = read_contracts(app)
+
+    reloaded = client.get(response.location)
+
+    assert reloaded.status_code == 200
+    # 完了メッセージは、登録した直後の1回だけ表示する
+    assert parse_html(reloaded).find(role="status") is None
+    assert read_contracts(app) == after
+    assert shown_total(client) == "31件"
+
+
+# I-33(a)
+def test_same_confirmation_cannot_be_registered_twice(app, client):
+    before = read_contracts(app)
+    values = valid_input()
+    page = open_confirmation(client, values)
+    assert press(client, page, "登録する").status_code == 303
+
+    assert_duplicate_number(press(client, page, "登録する"))
+
+    assert_only_added(app, before, registered(values))
+
+
+# I-33(b)
+def test_second_confirmation_with_same_number_is_rejected(app, client):
+    before = read_contracts(app)
+    first_values = valid_input(name="先に登録する契約", amount="1000")
+    second_values = valid_input(name="後から登録する契約", amount="2000")
+    first = open_confirmation(client, first_values)
+    second = open_confirmation(client, second_values)
+    assert press(client, first, "登録する").status_code == 303
+
+    response = press(client, second, "登録する")
+
+    assert_duplicate_number(response)
+    assert shown_input(parse_html(response)) == second_values
+    assert_only_added(app, before, registered(first_values))
+
+
+# I-34
+def test_simultaneous_registration_adds_only_one_contract(app, client):
+    before = read_contracts(app)
+    values = valid_input()
+    confirmed = find_confirmed(open_confirmation(client, values))
+    count = 8
+    barrier = threading.Barrier(count)
+
+    def register(_):
+        thread_client = app.test_client()
+        barrier.wait(timeout=10)
+        return thread_client.post("/contracts", data={"confirmed": confirmed})
+
+    with ThreadPoolExecutor(count) as executor:
+        futures = [executor.submit(register, index) for index in range(count)]
+        responses = [future.result() for future in futures]
+
+    assert sorted(response.status_code for response in responses) == [303] + [422] * 7
+    for response in responses:
+        if response.status_code == 422:
+            assert_duplicate_number(response)
+    assert_only_added(app, before, registered(values))
+
+
+# I-34（重複チェックをすり抜けても、主キー制約が拒否する）
+def test_primary_key_rejects_duplicate_number(app, client, monkeypatch):
+    page = open_confirmation(client, valid_input())
+    add_contract(app, number="C-2099-001", name="先に登録された契約")
+    before = read_contracts(app)
+    monkeypatch.setattr(db, "find_contract", lambda connection, number: None)
+
+    assert_duplicate_number(press(client, page, "登録する"))
+
+    assert read_contracts(app) == before
+
+
+# I-35
+def test_register_requires_valid_signature(app, client):
+    before = read_contracts(app)
+    confirmed = find_confirmed(open_confirmation(client, valid_input()))
+    contract = valid_input(amount=1200000)
+
+    assert_restart_required(client.post("/contracts", data=valid_input()))
+    for invalid in (
+        tamper(app, confirmed),
+        sign(app, "edit", contract),
+        sign(app, "delete", contract),
+    ):
+        assert_restart_required(client.post("/contracts", data={"confirmed": invalid}))
+
+    assert read_contracts(app) == before
+
+
+# I-35（期限切れの場合も、別の操作の署名なら内容を表示しない）
+def test_expired_signature_of_other_operation_is_rejected(app, client, clock):
+    confirmed = sign(app, "edit", valid_input(amount=1200000))
+    clock.advance(1801)
+
+    assert_restart_required(client.post("/contracts", data={"confirmed": confirmed}))
+
+
+# I-36
+def test_register_within_time_limit(app, client, clock):
+    before = read_contracts(app)
+    values = valid_input()
+    page = open_confirmation(client, values)
+    clock.advance(1800)
+
+    assert press(client, page, "登録する").status_code == 303
+
+    assert_only_added(app, before, registered(values))
+
+
+# I-36
+def test_register_after_time_limit_keeps_values(app, client, clock):
+    before = read_contracts(app)
+    values = valid_input(note="1行目\n2行目")
+    page = open_confirmation(client, values)
+    clock.advance(1801)
+
+    response = press(client, page, "登録する")
+
+    assert response.status_code == 400
+    form_page = parse_html(response)
+    assert form_page.find(role="alert").get_text(strip=True) == (
+        "時間が過ぎました。内容を確かめて、もう一度『確認する』を押してください"
+    )
+    assert shown_input(form_page) == values
+    assert find_field_errors(form_page) == {}
+    assert read_contracts(app) == before

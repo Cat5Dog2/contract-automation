@@ -52,14 +52,14 @@ class SearchResult(NamedTuple):
 
 
 def _connect(path):
-    # isolation_level=None で自動の BEGIN を止める。更新時は _transaction で BEGIN IMMEDIATE を実行する
+    # isolation_level=None で自動の BEGIN を止める。更新時は transaction で BEGIN IMMEDIATE を実行する
     connection = sqlite3.connect(path, isolation_level=None)
     connection.row_factory = sqlite3.Row
     return connection
 
 
 @contextmanager
-def _transaction(path):
+def transaction(path):
     """書き込みロックを取ってから処理する。途中で失敗した場合は、すべて取り消す。"""
     with closing(_connect(path)) as connection:
         with connection:
@@ -69,7 +69,7 @@ def _transaction(path):
 
 def init_db(path):
     """テーブルがなければ作成し、契約が1件もなければシードデータを投入する。"""
-    with _transaction(path) as connection:
+    with transaction(path) as connection:
         connection.execute(_CREATE_TABLE)
         count = connection.execute("SELECT COUNT(*) FROM contracts").fetchone()[0]
         if count == 0:
@@ -78,7 +78,7 @@ def init_db(path):
 
 def reset_db(path):
     """すべての契約を削除し、シードデータに戻す。"""
-    with _transaction(path) as connection:
+    with transaction(path) as connection:
         connection.execute("DELETE FROM contracts")
         connection.executemany(_INSERT, CONTRACTS)
 
@@ -106,4 +106,21 @@ def search_contracts(path, *, number="", customer="", status="", page=1):
 def get_contract(path, number):
     """契約を1件取得する。存在しない場合は None を返す。"""
     with closing(_connect(path)) as connection:
-        return connection.execute("SELECT * FROM contracts WHERE number = ?", (number,)).fetchone()
+        return find_contract(connection, number)
+
+
+def find_contract(connection, number):
+    """開いている接続で契約を1件取得する。transaction の中で、保存の直前に確かめる場合に使う。"""
+    return connection.execute("SELECT * FROM contracts WHERE number = ?", (number,)).fetchone()
+
+
+def insert_contract(connection, contract):
+    """契約を1件追加する。同じ契約番号がある場合は、追加せずに False を返す。"""
+    try:
+        connection.execute(_INSERT, contract)
+    except sqlite3.IntegrityError as error:
+        # 契約番号の重複以外の制約違反は、入力の検証漏れなので隠さない
+        if error.sqlite_errorcode != sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY:
+            raise
+        return False
+    return True

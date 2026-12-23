@@ -2,8 +2,8 @@
 
 import re
 
-from flask import Blueprint, current_app, redirect, render_template, request, url_for
-from itsdangerous import BadSignature, URLSafeTimedSerializer
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from . import db
 from .rules import DUPLICATE_NUMBER_MESSAGE, INITIAL_STATUS, SERVICES, STATUSES, validate
@@ -11,6 +11,9 @@ from .rules import DUPLICATE_NUMBER_MESSAGE, INITIAL_STATUS, SERVICES, STATUSES,
 bp = Blueprint("contracts", __name__)
 
 _SEARCH_FIELDS = ("number", "customer", "status")
+
+# 確認画面の有効期限（秒）
+_CONFIRMATION_MAX_AGE = 30 * 60
 
 
 @bp.app_template_filter("yen")
@@ -55,9 +58,14 @@ def sign_confirmation(operation, contract):
     return _confirmation_serializer().dumps({"operation": operation, "contract": contract})
 
 
-def _load_confirmation(operation):
-    """確認画面から届いた署名を検証し、確認済みの内容を返す。無効な場合は BadSignature を出す。"""
-    confirmed = _confirmation_serializer().loads(request.form.get("confirmed", ""))
+def _load_confirmation(operation, max_age=None):
+    """確認画面から届いた署名を検証し、確認済みの内容を返す。
+
+    無効な場合は BadSignature を出す。max_age を指定すると、期限切れの場合に SignatureExpired を出す。
+    """
+    confirmed = _confirmation_serializer().loads(
+        request.form.get("confirmed", ""), max_age=max_age
+    )
     if confirmed["operation"] != operation:
         raise BadSignature("別の操作の署名")
     return confirmed["contract"]
@@ -104,6 +112,32 @@ def confirm_new_contract():
 def return_to_new_contract():
     # 承認を待つ間に時間が過ぎても入力し直さずに済むよう、有効期限は確かめない
     return _render_form(_load_confirmation("create"))
+
+
+@bp.post("/contracts")
+def create_contract():
+    try:
+        confirmed = _load_confirmation("create", max_age=_CONFIRMATION_MAX_AGE)
+    except SignatureExpired:
+        # 期限切れでも署名は有効なため、確認済みの内容を入力画面に戻せる
+        alert = "時間が過ぎました。内容を確かめて、もう一度『確認する』を押してください"
+        return _render_form(_load_confirmation("create"), alert=alert), 400
+
+    # 検証から保存までの間に、ほかの登録が割り込まないようにする
+    with db.transaction(current_app.config["DATABASE"]) as connection:
+        contract, errors = validate(confirmed)
+        if db.find_contract(connection, contract["number"]) is not None:
+            errors["number"] = DUPLICATE_NUMBER_MESSAGE
+        if not errors and not db.insert_contract(
+            connection, {**contract, "status": INITIAL_STATUS}
+        ):
+            errors["number"] = DUPLICATE_NUMBER_MESSAGE
+    if errors:
+        return _render_invalid_form(confirmed, errors)
+
+    flash(f"契約 {contract['number']} を登録しました")
+    # 再読み込みしても登録が再実行されないよう、GETの画面へ移動させる
+    return redirect(url_for("contracts.show_contract", number=contract["number"]), 303)
 
 
 @bp.get("/contracts/<number>")

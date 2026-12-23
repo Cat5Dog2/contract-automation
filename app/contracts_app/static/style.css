@@ -103,6 +103,10 @@ dd {
   white-space: pre-wrap;
 }
 
+[role="status"] {
+  color: #1b6e2f;
+}
+
 .error,
 [role="alert"] {
   color: #b00020;
