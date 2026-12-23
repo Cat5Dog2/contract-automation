@@ -15,7 +15,7 @@
 
 ## 着手前の確認
 
-- 仕様書は `specs/` に配置している。着手前に、該当フェーズの `requirements.md`、`design.md`、`tasks.md` を読む
+- 仕様書は `specs/` に配置している。着手前に、該当フェーズの `requirements.md`、`design.md`、`test-design.md`、`tasks.md` を読む
 - 仕様に記載のない事項や矛盾を見つけた場合は、独断で決めずに質問する
 - 仕様を変更すべきと判断した場合は、実装より先に仕様書の変更を提案する
 
