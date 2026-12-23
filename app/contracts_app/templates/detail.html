@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}契約の詳細{% endblock %}
 {% block content %}
+    {% if completion_message %}
+    <p role="status">{{ completion_message }}</p>
+    {% endif %}
+
     {% include "_contract.html" %}
 
     <p><a href="{{ url_for('contracts.list_contracts') }}">一覧に戻る</a></p>
