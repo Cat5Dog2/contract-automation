@@ -143,7 +143,7 @@ claude --tools="Read,Edit,Write" --add-dir ../contract-automation/data --setting
 ```
 
 - 初回は、作業フォルダを信頼するかを確認されます。信頼すると、開くURLを確認する仕組み（フック）が動きます。信頼するまでは動きません
-- 手順書（`prompts/search.md` など）を使う場合は、末尾に `--append-system-prompt-file ../contract-automation/prompts/search.md` を付けます。手順書は、T2以降で作成します
+- 検索では、検索・集計用のコマンドの末尾に `--append-system-prompt-file ../contract-automation/prompts/search.md` を付けて、手順書を渡します。集計と登録の手順書は、T3以降で作成します
 - 終了するには `/exit` と入力します。1回の実行ごとに、新しく起動します
 
 ### 4. 許可を求められたら
@@ -169,6 +169,7 @@ node --test prompts/check-input.test.mjs
 | `mcp_server/` | ④ 自作のMCPツール |
 | `data/` | 架空のデータと、検証用の正解データ |
 | `docs/notes.md` | 得られた知見の記録 |
+| `docs/results.md` | 3方式を比較するための、実行結果の記録 |
 
 未作成のディレクトリは、該当フェーズの着手時に作成します。⑤と⑥の配置場所も、着手時に決定します。
 
